@@ -895,6 +895,16 @@ namespace Microsoft.PowerShell.PSResourceGet
             {
                 var repo = CreateOrasRepository(packageNameLowercase, authenticated: true);
 
+                _cmdletPassedIn.WriteVerbose($"Reading .nupkg file: {fullNupkgFile}");
+                using var nupkgStream = File.OpenRead(fullNupkgFile);
+                var nupkgDescriptor = new Descriptor
+                {
+                    MediaType = OrasProject.Oras.Oci.MediaType.ImageLayerGzip,
+                    Digest = $"sha256:{Convert.ToHexString(SHA256.HashData(nupkgStream)).ToLowerInvariant()}",
+                    Size = nupkgStream.Length
+                };
+                nupkgStream.Position = 0;
+
                 // Create metadata JSON string
                 _cmdletPassedIn.WriteVerbose("Create package version metadata as JSON string");
                 string metadataJson = CreateMetadataContent(resourceType, parsedMetadataHash, out errRecord);
@@ -906,15 +916,6 @@ namespace Microsoft.PowerShell.PSResourceGet
                 var fileName = System.IO.Path.GetFileName(fullNupkgFile);
 
                 // Create layer descriptor for the nupkg with annotations
-                _cmdletPassedIn.WriteVerbose($"Reading .nupkg file: {fullNupkgFile}");
-                using var nupkgStream = File.OpenRead(fullNupkgFile);
-                var nupkgDescriptor = new Descriptor
-                {
-                    MediaType = OrasProject.Oras.Oci.MediaType.ImageLayerGzip,
-                    Digest = $"sha256:{Convert.ToHexString(SHA256.HashData(nupkgStream)).ToLowerInvariant()}",
-                    Size = nupkgStream.Length
-                };
-                nupkgStream.Position = 0;
                 nupkgDescriptor.Annotations = new Dictionary<string, string>
                 {
                     ["org.opencontainers.image.title"] = packageName,
