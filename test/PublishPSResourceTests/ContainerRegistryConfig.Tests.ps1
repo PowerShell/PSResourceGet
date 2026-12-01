@@ -10,6 +10,7 @@ Describe 'Container registry ORAS transport' -Tags 'CI' {
             [System.Net.Http.HttpClient].Assembly.Location
             [System.Net.HttpStatusCode].Assembly.Location
             [Security.Cryptography.SHA256].Assembly.Location
+            [System.Threading.Tasks.Parallel].Assembly.Location
         )
         Add-Type -ReferencedAssemblies $references -TypeDefinition @'
 using System;
@@ -22,6 +23,26 @@ using System.Threading.Tasks;
 
 public class ConfigBlobUploadHandler : HttpMessageHandler
 {
+    public static void ListTagsConcurrently(object api, int count)
+    {
+        var method = api.GetType().GetMethod("ListImageTags",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = 16 }, i =>
+        {
+            object[] arguments = { "test" + i, null, null };
+            var tags = method.Invoke(api, arguments);
+            if (arguments[1] != null)
+            {
+                throw new InvalidOperationException(arguments[1].ToString());
+            }
+
+            if ((int)tags.GetType().GetProperty("Count").GetValue(tags) != 1)
+            {
+                throw new InvalidOperationException("Expected one tag for each repository.");
+            }
+        });
+    }
+
     public static object InvokeOnWorker(object api, string methodName, object[] arguments)
     {
         return Task.Run(async () =>
@@ -105,11 +126,7 @@ public class ConfigBlobUploadHandler : HttpMessageHandler
                 'Test', [uri]'https://registry.example', 50, $true, $null, 'None', 'ContainerRegistry', $true)
             $api = [Activator]::CreateInstance($type, @($repository, $PSCmdlet, $null, 'test'))
             $flags = [Reflection.BindingFlags]'Instance,NonPublic'
-            $clientField = $type.GetField('_orasClient', $flags)
-            $oldClient = $clientField.GetValue($api)
             $client = [System.Net.Http.HttpClient]::new($Handler)
-            $replacement = [Activator]::CreateInstance($oldClient.GetType(), @($client, $oldClient.CredentialProvider, $oldClient.Cache))
-            $clientField.SetValue($api, $replacement)
             $type.GetField('_httpClient', $flags).GetValue($api).Dispose()
             $type.GetField('_httpClient', $flags).SetValue($api, $client)
             return $api
@@ -230,5 +247,26 @@ public class ConfigBlobUploadHandler : HttpMessageHandler
         finally {
             $stream.Dispose()
         }
+    }
+
+    It 'Isolates authentication scopes while sharing transport, credentials, and token cache' {
+        $flags = [Reflection.BindingFlags]'Instance,NonPublic'
+        $repositoryMethod = $api.GetType().GetMethod('CreateOrasRepository', $flags)
+        $first = $repositoryMethod.Invoke($api, @('first')).Options.Client
+        $second = $repositoryMethod.Invoke($api, @('second')).Options.Client
+        $registryMethod = $api.GetType().GetMethod('CreateOrasRegistry', $flags)
+        $registry = $registryMethod.Invoke($api, @()).RepositoryOptions.Client
+
+        foreach ($client in @($second, $registry)) {
+            [object]::ReferenceEquals($first, $client) | Should -BeFalse
+            [object]::ReferenceEquals($first.ScopeManager, $client.ScopeManager) | Should -BeFalse
+            [object]::ReferenceEquals($first.BaseClient, $client.BaseClient) | Should -BeTrue
+            [object]::ReferenceEquals($first.CredentialProvider, $client.CredentialProvider) | Should -BeTrue
+            [object]::ReferenceEquals($first.Cache, $client.Cache) | Should -BeTrue
+        }
+    }
+
+    It 'Lists tags concurrently across many repositories without corrupting authentication scopes' {
+        { [ConfigBlobUploadHandler]::ListTagsConcurrently($api, 256) } | Should -Not -Throw
     }
 }

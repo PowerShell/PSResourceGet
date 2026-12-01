@@ -45,7 +45,7 @@ namespace Microsoft.PowerShell.PSResourceGet
 
         // ORAS SDK objects
         private readonly HttpClient _httpClient;
-        private readonly IClient _orasClient;
+        private readonly ICache _orasCache;
         private readonly PSResourceGetCredentialProvider _credentialProvider;
         private readonly IMemoryCache _memoryCache;
 
@@ -65,7 +65,7 @@ namespace Microsoft.PowerShell.PSResourceGet
 
             _credentialProvider = new PSResourceGetCredentialProvider(repository, cmdletPassedIn);
             _memoryCache = new MemoryCache(new MemoryCacheOptions());
-            _orasClient = new Client(_httpClient, _credentialProvider, new Cache(_memoryCache));
+            _orasCache = new Cache(_memoryCache);
         }
 
         #endregion
@@ -519,7 +519,8 @@ namespace Microsoft.PowerShell.PSResourceGet
             return new OrasRepository(new RepositoryOptions
             {
                 Reference = Reference.Parse(reference),
-                Client = _orasClient,
+                // ORAS scope managers are mutable, so concurrent repositories must not share a client.
+                Client = new Client(_httpClient, _credentialProvider, _orasCache),
             });
         }
 
@@ -528,7 +529,7 @@ namespace Microsoft.PowerShell.PSResourceGet
         /// </summary>
         private OrasRegistry CreateOrasRegistry()
         {
-            return new OrasRegistry(Registry, _orasClient);
+            return new OrasRegistry(Registry, new Client(_httpClient, _credentialProvider, _orasCache));
         }
 
         /// <summary>
