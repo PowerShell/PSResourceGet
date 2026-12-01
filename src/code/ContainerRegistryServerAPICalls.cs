@@ -895,10 +895,6 @@ namespace Microsoft.PowerShell.PSResourceGet
             {
                 var repo = CreateOrasRepository(packageNameLowercase, authenticated: true);
 
-                // Read the nupkg file bytes
-                _cmdletPassedIn.WriteVerbose($"Reading .nupkg file: {fullNupkgFile}");
-                byte[] nupkgBytes = File.ReadAllBytes(fullNupkgFile);
-
                 // Create metadata JSON string
                 _cmdletPassedIn.WriteVerbose("Create package version metadata as JSON string");
                 string metadataJson = CreateMetadataContent(resourceType, parsedMetadataHash, out errRecord);
@@ -910,7 +906,15 @@ namespace Microsoft.PowerShell.PSResourceGet
                 var fileName = System.IO.Path.GetFileName(fullNupkgFile);
 
                 // Create layer descriptor for the nupkg with annotations
-                var nupkgDescriptor = Descriptor.Create(nupkgBytes, OrasProject.Oras.Oci.MediaType.ImageLayerGzip);
+                _cmdletPassedIn.WriteVerbose($"Reading .nupkg file: {fullNupkgFile}");
+                using var nupkgStream = File.OpenRead(fullNupkgFile);
+                var nupkgDescriptor = new Descriptor
+                {
+                    MediaType = OrasProject.Oras.Oci.MediaType.ImageLayerGzip,
+                    Digest = $"sha256:{Convert.ToHexString(SHA256.HashData(nupkgStream)).ToLowerInvariant()}",
+                    Size = nupkgStream.Length
+                };
+                nupkgStream.Position = 0;
                 nupkgDescriptor.Annotations = new Dictionary<string, string>
                 {
                     ["org.opencontainers.image.title"] = packageName,
@@ -921,7 +925,7 @@ namespace Microsoft.PowerShell.PSResourceGet
 
                 // Push the nupkg layer
                 _cmdletPassedIn.WriteVerbose($"Pushing .nupkg blob for {packageNameLowercase}");
-                repo.PushAsync(nupkgDescriptor, new MemoryStream(nupkgBytes)).GetAwaiter().GetResult();
+                repo.PushAsync(nupkgDescriptor, nupkgStream).GetAwaiter().GetResult();
 
                 // Create config descriptor
                 byte[] configBytes = Encoding.UTF8.GetBytes("{}");
