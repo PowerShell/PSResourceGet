@@ -60,7 +60,7 @@ namespace Microsoft.PowerShell.PSResourceGet
             Registry = Repository.Uri.Host;
             _cmdletPassedIn = cmdletPassedIn;
 
-            _httpClient = new HttpClient();
+            _httpClient = new HttpClient(new HttpClientHandler { Credentials = networkCredential });
             _httpClient.Timeout = TimeSpan.FromMinutes(10);
             _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", userAgentString);
 
