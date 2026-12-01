@@ -62,14 +62,17 @@ namespace Microsoft.PowerShell.PSResourceGet
             var previousRunspace = Runspace.DefaultRunspace;
             Runspace.DefaultRunspace = _callerRunspace;
 
+            Task<Credential> credentialTask;
             try
             {
-                return await ResolveCredentialCoreAsync(hostname, cancellationToken).ConfigureAwait(false);
+                credentialTask = ResolveCredentialCoreAsync(hostname, cancellationToken);
             }
             finally
             {
                 Runspace.DefaultRunspace = previousRunspace;
             }
+
+            return await credentialTask.ConfigureAwait(false);
         }
 
         private async Task<Credential> ResolveCredentialCoreAsync(string hostname, CancellationToken cancellationToken)
