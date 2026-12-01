@@ -5,7 +5,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Management.Automation;
-using System.Management.Automation.Runspaces;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -25,10 +24,9 @@ namespace Microsoft.PowerShell.PSResourceGet
     internal class PSResourceGetCredentialProvider : ICredentialProvider
     {
         private readonly PSRepositoryInfo _repository;
-        private readonly PSCmdlet _cmdletPassedIn;
-        private readonly Runspace _callerRunspace;
         private readonly string _registryHost;
         private readonly HttpClient _httpClient;
+        private readonly string _vaultAccessToken;
         private Credential _cachedCredential;
         private DateTimeOffset _tokenExpiry = DateTimeOffset.MinValue;
         internal ConcurrentQueue<string> WarningMsgs { get; } = new ConcurrentQueue<string>();
@@ -42,11 +40,16 @@ namespace Microsoft.PowerShell.PSResourceGet
         internal PSResourceGetCredentialProvider(PSRepositoryInfo repository, PSCmdlet cmdletPassedIn, HttpClient httpClient = null)
         {
             _repository = repository;
-            _cmdletPassedIn = cmdletPassedIn;
-            _callerRunspace = Runspace.DefaultRunspace;
             _registryHost = repository.Uri.Host;
             _httpClient = httpClient ?? new HttpClient();
             _cachedCredential = new Credential();
+            if (repository.CredentialInfo != null)
+            {
+                _vaultAccessToken = Utils.GetContainerRegistryAccessTokenFromSecretManagement(
+                    repository.Name,
+                    repository.CredentialInfo,
+                    cmdletPassedIn);
+            }
         }
 
         public async Task<Credential> ResolveCredentialAsync(string hostname, CancellationToken cancellationToken)
@@ -56,23 +59,7 @@ namespace Microsoft.PowerShell.PSResourceGet
                 throw new ArgumentException("Hostname cannot be null or empty.", nameof(hostname));
             }
 
-            // ORAS invokes this callback on a thread pool thread which has no
-            // PowerShell Runspace. Restore the caller's Runspace for nested
-            // PowerShell script invocations (SecretManagement, etc.).
-            var previousRunspace = Runspace.DefaultRunspace;
-            Runspace.DefaultRunspace = _callerRunspace;
-
-            Task<Credential> credentialTask;
-            try
-            {
-                credentialTask = ResolveCredentialCoreAsync(hostname, cancellationToken);
-            }
-            finally
-            {
-                Runspace.DefaultRunspace = previousRunspace;
-            }
-
-            return await credentialTask.ConfigureAwait(false);
+            return await ResolveCredentialCoreAsync(hostname, cancellationToken).ConfigureAwait(false);
         }
 
         private async Task<Credential> ResolveCredentialCoreAsync(string hostname, CancellationToken cancellationToken)
@@ -92,10 +79,7 @@ namespace Microsoft.PowerShell.PSResourceGet
             {
                 // Path 1: Credential from SecretsManagement vault
                 VerboseMsgs.Enqueue("Retrieving access token from SecretManagement vault.");
-                aadAccessToken = Utils.GetContainerRegistryAccessTokenFromSecretManagement(
-                    _repository.Name,
-                    repositoryCredentialInfo,
-                    _cmdletPassedIn);
+                aadAccessToken = _vaultAccessToken;
 
                 if (string.IsNullOrEmpty(aadAccessToken))
                 {
@@ -109,7 +93,7 @@ namespace Microsoft.PowerShell.PSResourceGet
             {
                 // Path 2: Azure Identity via existing Utils helper
                 VerboseMsgs.Enqueue("Acquiring AAD access token via Utils.GetAzAccessToken.");
-                aadAccessToken = Utils.GetAzAccessToken(_cmdletPassedIn, WarningMsgs);
+                aadAccessToken = Utils.GetAzAccessToken(WarningMsgs);
 
                 if (string.IsNullOrEmpty(aadAccessToken))
                 {

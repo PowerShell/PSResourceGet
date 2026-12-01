@@ -797,7 +797,7 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
             }
         }
 
-        public static string GetAzAccessToken(PSCmdlet cmdletPassedIn, ConcurrentQueue<string> warningMsgs = null)
+        public static string GetAzAccessToken(ConcurrentQueue<string> warningMsgs)
         {
             var credOptions = new DefaultAzureCredentialOptions
             {
@@ -824,26 +824,12 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
             }
             catch (OperationCanceledException)
             {
-                if (warningMsgs != null)
-                {
-                    warningMsgs.Enqueue("Timeout occurred while acquiring Azure access token.");
-                }
-                else
-                {
-                    cmdletPassedIn.WriteWarning("Timeout occurred while acquiring Azure access token.");
-                }
+                warningMsgs.Enqueue("Timeout occurred while acquiring Azure access token.");
                 return null;
             }
             catch (Exception ex)
             {
-                if (warningMsgs != null)
-                {
-                    warningMsgs.Enqueue($"Failed to acquire Azure access token: {ex.Message}");
-                }
-                else
-                {
-                    cmdletPassedIn.WriteWarning($"Failed to acquire Azure access token: {ex.Message}");
-                }
+                warningMsgs.Enqueue($"Failed to acquire Azure access token: {ex.Message}");
                 return null;
             }
         }
