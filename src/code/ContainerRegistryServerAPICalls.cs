@@ -47,6 +47,7 @@ namespace Microsoft.PowerShell.PSResourceGet
         private readonly HttpClient _httpClient;
         private readonly ICache _orasCache;
         private readonly PSResourceGetCredentialProvider _credentialProvider;
+        private readonly ICredentialProvider _anonymousCredentialProvider = new AnonymousCredentialProvider();
         private readonly IMemoryCache _memoryCache;
 
         #endregion
@@ -445,13 +446,12 @@ namespace Microsoft.PowerShell.PSResourceGet
 
             try
             {
-                // Create ORAS repository for the specific package
-                var repo = CreateOrasRepository(packageNameLowercase);
-
                 verboseMsgs.Enqueue($"Fetching manifest for {packageNameLowercase} - {packageVersion}");
 
                 // Fetch the manifest by version tag
-                var (manifestDescriptor, manifestStream) = repo.FetchAsync(packageVersion).GetAwaiter().GetResult();
+                var (manifestDescriptor, manifestStream) = ExecuteWithAuthenticatedFallback(authenticated =>
+                    CreateOrasRepository(packageNameLowercase, authenticated)
+                        .FetchAsync(packageVersion).GetAwaiter().GetResult());
                 byte[] manifestBytes;
                 using (manifestStream)
                 {
@@ -475,7 +475,9 @@ namespace Microsoft.PowerShell.PSResourceGet
                 verboseMsgs.Enqueue($"Downloading blob for {packageNameLowercase} - {packageVersion} (digest: {nupkgLayer.Digest})");
 
                 // Fetch the blob content
-                using var blobStream = repo.FetchAsync(nupkgLayer).GetAwaiter().GetResult();
+                using var blobStream = ExecuteWithAuthenticatedFallback(authenticated =>
+                    CreateOrasRepository(packageNameLowercase, authenticated)
+                        .FetchAsync(nupkgLayer).GetAwaiter().GetResult());
                 var resultStream = new MemoryStream();
                 blobStream.CopyTo(resultStream);
                 resultStream.Position = 0;
@@ -497,6 +499,42 @@ namespace Microsoft.PowerShell.PSResourceGet
 
         #region ORAS Helper Methods
 
+        private static T ExecuteWithAuthenticatedFallback<T>(Func<bool, T> operation)
+        {
+            try
+            {
+                return operation(false);
+            }
+            catch (Exception ex) when (IsAuthorizationFailure(ex))
+            {
+                return operation(true);
+            }
+        }
+
+        private static bool IsAuthorizationFailure(Exception exception)
+        {
+            for (Exception current = exception; current != null; current = current.InnerException)
+            {
+                if (current is HttpRequestException requestException &&
+                    (requestException.StatusCode == HttpStatusCode.Unauthorized ||
+                    requestException.StatusCode == HttpStatusCode.Forbidden))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private sealed class AnonymousCredentialProvider : ICredentialProvider
+        {
+            public Task<Credential> ResolveCredentialAsync(string hostname, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return Task.FromResult(new Credential());
+            }
+        }
+
         private void DrainCredentialMessages(ConcurrentQueue<string> warningMsgs, ConcurrentQueue<string> verboseMsgs)
         {
             while (_credentialProvider.WarningMsgs.TryDequeue(out string warning))
@@ -513,23 +551,23 @@ namespace Microsoft.PowerShell.PSResourceGet
         /// <summary>
         /// Creates an ORAS Repository instance for the given package name.
         /// </summary>
-        private OrasRepository CreateOrasRepository(string packageName)
+        private OrasRepository CreateOrasRepository(string packageName, bool authenticated = false)
         {
             string reference = $"{Registry}/{packageName}";
             return new OrasRepository(new RepositoryOptions
             {
                 Reference = Reference.Parse(reference),
                 // ORAS scope managers are mutable, so concurrent repositories must not share a client.
-                Client = new Client(_httpClient, _credentialProvider, _orasCache),
+                Client = new Client(_httpClient, authenticated ? _credentialProvider : _anonymousCredentialProvider, _orasCache),
             });
         }
 
         /// <summary>
         /// Creates an ORAS Registry instance for catalog operations.
         /// </summary>
-        private OrasRegistry CreateOrasRegistry()
+        private OrasRegistry CreateOrasRegistry(bool authenticated = false)
         {
-            return new OrasRegistry(Registry, new Client(_httpClient, _credentialProvider, _orasCache));
+            return new OrasRegistry(Registry, new Client(_httpClient, authenticated ? _credentialProvider : _anonymousCredentialProvider, _orasCache));
         }
 
         /// <summary>
@@ -543,21 +581,25 @@ namespace Microsoft.PowerShell.PSResourceGet
 
             try
             {
-                var repo = CreateOrasRepository(packageName);
-                var tagsEnumerable = repo.ListTagsAsync("");
-                // Collect all tags synchronously
-                var enumerator = tagsEnumerable.GetAsyncEnumerator();
-                try
+                tags = ExecuteWithAuthenticatedFallback(authenticated =>
                 {
-                    while (enumerator.MoveNextAsync().AsTask().GetAwaiter().GetResult())
+                    var repo = CreateOrasRepository(packageName, authenticated);
+                    var tagsEnumerable = repo.ListTagsAsync("");
+                    var results = new List<string>();
+                    var enumerator = tagsEnumerable.GetAsyncEnumerator();
+                    try
                     {
-                        tags.Add(enumerator.Current);
+                        while (enumerator.MoveNextAsync().AsTask().GetAwaiter().GetResult())
+                        {
+                            results.Add(enumerator.Current);
+                        }
                     }
-                }
-                finally
-                {
-                    enumerator.DisposeAsync().AsTask().GetAwaiter().GetResult();
-                }
+                    finally
+                    {
+                        enumerator.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                    }
+                    return results;
+                });
             }
             catch (Exception e)
             {
@@ -582,20 +624,25 @@ namespace Microsoft.PowerShell.PSResourceGet
 
             try
             {
-                var registry = CreateOrasRegistry();
-                var repoEnumerable = registry.ListRepositoriesAsync("");
-                var enumerator = repoEnumerable.GetAsyncEnumerator();
-                try
+                repositories = ExecuteWithAuthenticatedFallback(authenticated =>
                 {
-                    while (enumerator.MoveNextAsync().AsTask().GetAwaiter().GetResult())
+                    var registry = CreateOrasRegistry(authenticated);
+                    var repoEnumerable = registry.ListRepositoriesAsync("");
+                    var results = new List<string>();
+                    var enumerator = repoEnumerable.GetAsyncEnumerator();
+                    try
                     {
-                        repositories.Add(enumerator.Current);
+                        while (enumerator.MoveNextAsync().AsTask().GetAwaiter().GetResult())
+                        {
+                            results.Add(enumerator.Current);
+                        }
                     }
-                }
-                finally
-                {
-                    enumerator.DisposeAsync().AsTask().GetAwaiter().GetResult();
-                }
+                    finally
+                    {
+                        enumerator.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                    }
+                    return results;
+                });
             }
             catch (Exception e)
             {
@@ -624,8 +671,9 @@ namespace Microsoft.PowerShell.PSResourceGet
 
             try
             {
-                var repo = CreateOrasRepository(packageName);
-                var (descriptor, stream) = repo.FetchAsync(version).GetAwaiter().GetResult();
+                var (descriptor, stream) = ExecuteWithAuthenticatedFallback(authenticated =>
+                    CreateOrasRepository(packageName, authenticated)
+                        .FetchAsync(version).GetAwaiter().GetResult());
                 byte[] manifestBytes;
                 using (stream)
                 {
@@ -845,7 +893,7 @@ namespace Microsoft.PowerShell.PSResourceGet
 
             try
             {
-                var repo = CreateOrasRepository(packageNameLowercase);
+                var repo = CreateOrasRepository(packageNameLowercase, authenticated: true);
 
                 // Read the nupkg file bytes
                 _cmdletPassedIn.WriteVerbose($"Reading .nupkg file: {fullNupkgFile}");
