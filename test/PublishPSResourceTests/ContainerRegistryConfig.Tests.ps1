@@ -249,13 +249,17 @@ public class ConfigBlobUploadHandler : HttpMessageHandler
         }
     }
 
-    It 'Isolates authentication scopes while sharing transport, credentials, and token cache' {
+    It 'Isolates authentication scopes while sharing transport, credentials, and token cache (authenticated: <Authenticated>)' -TestCases @(
+        @{ Authenticated = $false }
+        @{ Authenticated = $true }
+    ) {
+        param($Authenticated)
         $flags = [Reflection.BindingFlags]'Instance,NonPublic'
         $repositoryMethod = $api.GetType().GetMethod('CreateOrasRepository', $flags)
-        $first = $repositoryMethod.Invoke($api, @('first')).Options.Client
-        $second = $repositoryMethod.Invoke($api, @('second')).Options.Client
+        $first = $repositoryMethod.Invoke($api, @('first', $Authenticated)).Options.Client
+        $second = $repositoryMethod.Invoke($api, @('second', $Authenticated)).Options.Client
         $registryMethod = $api.GetType().GetMethod('CreateOrasRegistry', $flags)
-        $registry = $registryMethod.Invoke($api, @()).RepositoryOptions.Client
+        $registry = $registryMethod.Invoke($api, @($Authenticated)).RepositoryOptions.Client
 
         foreach ($client in @($second, $registry)) {
             [object]::ReferenceEquals($first, $client) | Should -BeFalse
