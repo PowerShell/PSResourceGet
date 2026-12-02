@@ -347,7 +347,7 @@ Describe 'Test Find-PSResource for unauthenticated ACR repository' -tags 'CI' {
     It "Should find resource given specific Name, Version null" {
 
         if ($skipOnWinPS) {
-            Set-ItResult -Pending -Because "Skipping test on Windows PowerShell"
+            Set-ItResult -Skipped -Because "Skipping test on Windows PowerShell"
             return
         }
 
