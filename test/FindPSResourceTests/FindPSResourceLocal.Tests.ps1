@@ -305,7 +305,7 @@ Describe 'Test Find-PSResource for local repositories' -tags 'CI' {
         }
     }
 
-    It "find resource given CommandName" -Pending {
+    It "find resource given CommandName" -Skip {
         $res = Find-PSResource -CommandName $commandName -Repository $localRepo
         $res | Should -Not -BeNullOrEmpty
         foreach ($item in $res) {
@@ -314,7 +314,7 @@ Describe 'Test Find-PSResource for local repositories' -tags 'CI' {
         }
     }
 
-    It "find resource given DscResourceName" -Pending {
+    It "find resource given DscResourceName" -Skip {
         $res = Find-PSResource -DscResourceName $dscResourceName -Repository $localRepo
         $res | Should -Not -BeNullOrEmpty
         foreach ($item in $res) {

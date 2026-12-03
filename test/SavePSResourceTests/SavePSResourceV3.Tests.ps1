@@ -110,7 +110,7 @@ Describe 'Test HTTP Save-PSResource for V3 Server Protocol' -tags 'CI' {
 
     ### TODO:  this is broken because the "Prerelease" parameter is a boolean, but the type from
     ### the input object is of type string (ie "true").
-    It 'Save PSResourceInfo object piped in for prerelease version object' -Pending{
+    It 'Save PSResourceInfo object piped in for prerelease version object' -Skip{
         Find-PSResource -Name $testModuleName -Version '5.2.5-alpha001' -Repository $NuGetGalleryName | Save-PSResource -Path $SaveDir -TrustRepository
         $pkgDir = Get-ChildItem -Path $SaveDir | Where-Object Name -EQ $testModuleName
         $pkgDir | Should -Not -BeNullOrEmpty
