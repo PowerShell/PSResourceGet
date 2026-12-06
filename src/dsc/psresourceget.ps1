@@ -585,6 +585,9 @@ function ExportOperation {
                 $currentUserPSResources = $currentUserPSResources | Where-Object Repository -EQ $filter.repositoryName
                 $allUsersPSResources = $allUsersPSResources | Where-Object Repository -EQ $filter.repositoryName
             }
+            if (!$currentUserPSResources -and !$allUsersPSResources) {
+                return
+            }
             PopulatePSResourceListObject -allUsersPSResources $allUsersPSResources -currentUserPSResources $currentUserPSResources
         }
         default {

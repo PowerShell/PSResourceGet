@@ -43,7 +43,7 @@ function Get-PSResource {
             param([string]$Resource, [string[]]$Options)
             $json = & $dsc resource export --resource "Microsoft.PowerShell.PSResourceGet/$Resource" @Options -o json
             $LASTEXITCODE | Should -Be 0
-            ($json | ConvertFrom-Json).resources.properties
+            ($json | ConvertFrom-Json).resources | ForEach-Object { $_.properties }
         }
     }
 
@@ -64,6 +64,11 @@ function Get-PSResource {
         $lists.Count | Should -Be 1
         $lists[0].repositoryName | Should -BeExactly 'SecondRepo'
         $lists[0].resources.name | Should -Be 'SecondAllUsers', 'SecondCurrentUser'
+    }
+
+    It 'Returns no instances for a repository filter that has no exact match' {
+        @(Invoke-TestExport Repository @('--input', '{"name":"First*"}')).Count | Should -Be 0
+        @(Invoke-TestExport PSResourceList @('--input', '{"repositoryName":"MissingRepo"}')).Count | Should -Be 0
     }
 
     It 'Exports all repository instances without a filter' {
