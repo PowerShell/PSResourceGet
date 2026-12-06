@@ -59,6 +59,12 @@ class PSResource {
         $this._exist = $false
     }
 
+    PSResource([string]$name, [Scope]$scope) {
+        $this.name = $name
+        $this.scope = $scope
+        $this._exist = $false
+    }
+
     [bool] IsInDesiredState([PSResource] $other) {
         $retValue = $true
 
@@ -332,7 +338,7 @@ function GetPSResourceList {
         Write-Trace -message "Repository not found: $($inputObj.repositoryName)" -level info
         $emptyResources = @()
         $emptyResources += $inputResources | ForEach-Object {
-            [PSResource]::new($_.Name)
+            [PSResource]::new($_.Name, $_.Scope)
         }
 
         return [PSResourceList]::new($inputObj.repositoryName, $emptyResources, $false)
@@ -404,7 +410,7 @@ function GetPSResourceList {
         }
         else {
             Write-Trace -message "Resource '$($inputResource.Name)' is not installed. Reporting _exist = false." -level debug
-            $resolvedResources += [PSResource]::new($inputResource.Name)
+            $resolvedResources += [PSResource]::new($inputResource.Name, $inputResource.Scope)
         }
     }
 
@@ -899,7 +905,7 @@ function PopulatePSResourceListObjectByRepository {
                     $_.PreRelease ? $true : $false
                 )
             } else {
-                [PSResource]::new($_.Name)
+                [PSResource]::new($_.Name, $_.Scope)
             }
             $r._exist = $srcExist
             $r

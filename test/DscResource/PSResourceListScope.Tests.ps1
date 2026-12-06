@@ -40,6 +40,11 @@ $anyScope = & $ResourceScript -ResourceType psresourcelist -Operation get -stdin
 if ($wrongScope.resources[0]._exist -or !$anyScope.resources[0]._exist) {
     throw 'Explicit and omitted scopes must resolve differently.'
 }
+$missing = '{"repositoryName":"Fixture","resources":[{"name":"Missing","scope":"AllUsers"}]}'
+$missingState = & $ResourceScript -ResourceType psresourcelist -Operation get -stdinput $missing | ConvertFrom-Json
+if ($missingState.resources[0]._exist -or $missingState.resources[0].scope -ne 'AllUsers') {
+    throw 'A missing package must retain the requested scope in get output.'
+}
 $checked = @(& $ResourceScript -ResourceType psresourcelist -Operation test -stdinput $explicit)
 if (($checked[0] | ConvertFrom-Json)._inDesiredState) {
     throw 'An AllUsers installation does not satisfy CurrentUser.'
