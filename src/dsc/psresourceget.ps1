@@ -585,9 +585,6 @@ function ExportOperation {
                 $currentUserPSResources = $currentUserPSResources | Where-Object Repository -EQ $filter.repositoryName
                 $allUsersPSResources = $allUsersPSResources | Where-Object Repository -EQ $filter.repositoryName
             }
-            if (!$currentUserPSResources -and !$allUsersPSResources) {
-                return
-            }
             PopulatePSResourceListObject -allUsersPSResources $allUsersPSResources -currentUserPSResources $currentUserPSResources
         }
         default {
@@ -933,7 +930,7 @@ function PopulatePSResourceListObject {
 
     $allPSResources = @()
 
-    $allPSResources += $allUsersPSResources | ForEach-Object {
+    $allPSResources += $allUsersPSResources | Where-Object { $null -ne $_ } | ForEach-Object {
         return [PSResource]::new(
             $_.Name,
             $_.Version,
@@ -943,7 +940,7 @@ function PopulatePSResourceListObject {
         )
     }
 
-    $allPSResources += $currentUserPSResources | ForEach-Object {
+    $allPSResources += $currentUserPSResources | Where-Object { $null -ne $_ } | ForEach-Object {
         return [PSResource]::new(
             $_.Name,
             $_.Version,

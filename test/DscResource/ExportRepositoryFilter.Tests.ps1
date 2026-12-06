@@ -25,7 +25,6 @@ function Get-PSResourceRepository {
 function Get-PSResource {
     param([string]$Scope)
     if ($Scope -eq 'AllUsers') {
-        [pscustomobject]@{ Name = 'FirstAllUsers'; Version = '1.0.0'; Repository = 'FirstRepo' }
         [pscustomobject]@{ Name = 'SecondAllUsers'; Version = '2.0.0'; Repository = 'SecondRepo' }
     }
     else {
@@ -69,6 +68,13 @@ function Get-PSResource {
     It 'Returns no instances for a repository filter that has no exact match' {
         @(Invoke-TestExport Repository @('--input', '{"name":"First*"}')).Count | Should -Be 0
         @(Invoke-TestExport PSResourceList @('--input', '{"repositoryName":"MissingRepo"}')).Count | Should -Be 0
+    }
+
+    It 'Exports only the matching repository when one scope is empty' {
+        $lists = @(Invoke-TestExport PSResourceList @('--input', '{"repositoryName":"FirstRepo"}'))
+        $lists.Count | Should -Be 1
+        $lists[0].repositoryName | Should -BeExactly 'FirstRepo'
+        $lists[0].resources.name | Should -BeExactly 'FirstCurrentUser'
     }
 
     It 'Exports all repository instances without a filter' {
