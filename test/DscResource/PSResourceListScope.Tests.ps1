@@ -8,6 +8,7 @@ Describe 'DSC PSResourceList scopes' -Tags 'CI' {
 param($ResourceScript)
 $ErrorActionPreference = 'Stop'
 $global:RemovalCalls = @()
+$global:InstallCalls = @()
 $fixture = New-Module -Name Microsoft.PowerShell.PSResourceGet -ScriptBlock {
     function Get-PSResourceRepository {
         param($Name)
@@ -24,7 +25,11 @@ $fixture = New-Module -Name Microsoft.PowerShell.PSResourceGet -ScriptBlock {
         param($Name, $Scope)
         $global:RemovalCalls += "${Name}:${Scope}"
     }
-    function Install-PSResource { throw 'This test does not install resources.' }
+    function Install-PSResource {
+        [CmdletBinding()]
+        param($Name, $Version, $Scope, $Repository, [switch]$TrustRepository, [switch]$Prerelease, [switch]$Reinstall)
+        $global:InstallCalls += "${Name}:${Scope}"
+    }
 }
 Import-Module $fixture
 $explicit = '{"repositoryName":"Fixture","resources":[{"name":"Sample","scope":"CurrentUser"}]}'
@@ -48,6 +53,15 @@ if ($global:RemovalCalls.Count -or $projected[0].scope -ne 'AllUsers' -or
 $null = & $ResourceScript -ResourceType psresourcelist -Operation set -stdinput $both
 if (($global:RemovalCalls -join ',') -ne 'Sample:AllUsers') {
     throw 'Set must remove only the matching installed resource.'
+}
+$null = & $ResourceScript -ResourceType psresourcelist -Operation set -stdinput $omitted
+if ($global:InstallCalls.Count) {
+    throw 'An installation in any scope satisfies an omitted scope.'
+}
+$install = '{"repositoryName":"Fixture","resources":[{"name":"Other","version":"1.0.0","scope":"CurrentUser"},{"name":"Other","version":"1.0.0","scope":"AllUsers"}]}'
+$null = & $ResourceScript -ResourceType psresourcelist -Operation set -stdinput $install
+if (($global:InstallCalls | Sort-Object) -join ',' -ne 'Other:AllUsers,Other:CurrentUser') {
+    throw 'Set must install both requested scopes independently.'
 }
 '@
         $probeFile = Join-Path $TestDrive 'ScopeProbe.ps1'

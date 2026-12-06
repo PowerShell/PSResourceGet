@@ -684,7 +684,6 @@ function SetPSResourceList {
         # Resource should not exist - uninstall if it does
         @($currentState.resources[$index]) | ForEach-Object {
 
-            $isInDesiredState = $resourceDesiredState._exist -and $_._exist -and $_.IsInDesiredState($resourceDesiredState)
 
             # Uninstall if resource should not exist but does
             if (-not $resourceDesiredState._exist -and $_._exist) {
@@ -692,7 +691,7 @@ function SetPSResourceList {
                 $resourcesToUninstall += $_
             }
             # Install if resource should exist but doesn't, or exists but not in desired state
-            elseif ($resourceDesiredState._exist -and (-not $_._exist -or -not $isInDesiredState)) {
+            elseif ($resourceDesiredState._exist -and -not $_._exist) {
                 Write-Trace -message "Resource $($resourceDesiredState.name) needs to be installed." -level debug
                 $versionStr = if ($version) { $resourceDesiredState.version } else { 'latest' }
                 $key = $name.ToLowerInvariant() + '-' + $versionStr.ToLowerInvariant() + '-' + $resourceDesiredState.scope
