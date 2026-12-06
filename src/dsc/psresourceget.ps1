@@ -539,9 +539,20 @@ function TestOperation {
 }
 
 function ExportOperation {
+    param(
+        [string]$ResourceType
+    )
+
+    $filter = if (-not [string]::IsNullOrWhiteSpace($stdinput)) {
+        $stdinput | ConvertFrom-Json -ErrorAction Stop
+    }
+
     switch ($ResourceType) {
         'repository' {
             $rep = Get-PSResourceRepository -ErrorAction SilentlyContinue
+            if ($filter.name) {
+                $rep = $rep | Where-Object Name -EQ $filter.name
+            }
 
             if (-not $rep) {
                 Write-Trace -message "No repositories found. Returning empty array." -level debug
@@ -570,6 +581,10 @@ function ExportOperation {
         'psresourcelist' {
             $currentUserPSResources = Get-PSResource
             $allUsersPSResources = Get-PSResource -Scope AllUsers
+            if ($filter.repositoryName) {
+                $currentUserPSResources = $currentUserPSResources | Where-Object Repository -EQ $filter.repositoryName
+                $allUsersPSResources = $allUsersPSResources | Where-Object Repository -EQ $filter.repositoryName
+            }
             PopulatePSResourceListObject -allUsersPSResources $allUsersPSResources -currentUserPSResources $currentUserPSResources
         }
         default {

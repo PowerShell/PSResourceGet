@@ -60,7 +60,7 @@
       "-ExecutionPolicy",
       "Bypass",
       "-Command",
-      "./psresourceget.ps1 -resourcetype 'psresourcelist' -operation export; exit $LASTEXITCODE"
+      "./psresourceget.ps1 -resourcetype 'psresourcelist' -operation export -stdinput ($Input -join [Environment]::NewLine); exit $LASTEXITCODE"
     ],
     "input": "stdin"
   },
