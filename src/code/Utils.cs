@@ -543,7 +543,7 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
             // ./PowerShell/Scripts/test_script.ps1
             string pkgName = isModule ? String.Empty : Utils.GetInstalledPackageName(installedPkgPath);
 
-            string packageInfoXMLFilePath = isModule ? Path.Combine(installedPkgPath, "PSGetModuleInfo.xml") : Path.Combine((new DirectoryInfo(installedPkgPath).Parent).FullName, "InstalledScriptInfos", $"{pkgName}_InstalledScriptInfo.xml");
+            string packageInfoXMLFilePath = isModule ? Path.Combine(installedPkgPath, "PSGetModuleInfo.xml") : GetScriptInfoFilePath(installedPkgPath);
             if (!PSResourceInfo.TryRead(packageInfoXMLFilePath, out PSResourceInfo psGetInfo, out string errorMsg))
             {
                 cmdletPassedIn.WriteVerbose(String.Format(
@@ -1219,6 +1219,31 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
             // expecting the full version module path
             // ex:  ./PowerShell/Modules/TestModule/1.0.0
             return new DirectoryInfo(pkgPath).Parent.Name;
+        }
+
+        public static string GetScriptInfoFilePath(string scriptPath)
+        {
+            string scriptDirectory = Path.GetDirectoryName(Path.GetFullPath(scriptPath));
+            string scriptInfoFileName = $"{Path.GetFileNameWithoutExtension(scriptPath)}_InstalledScriptInfo.xml";
+
+            string installedScriptInfoFilePath = Path.Combine(scriptDirectory, "InstalledScriptInfos", scriptInfoFileName);
+            if (File.Exists(installedScriptInfoFilePath))
+            {
+                return installedScriptInfoFilePath;
+            }
+
+            return Path.Combine(scriptDirectory, scriptInfoFileName);
+        }
+
+        public static bool IsInstalledScriptFile(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath) ||
+                !string.Equals(Path.GetExtension(filePath), PSScriptFileExt, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return File.Exists(filePath) && File.Exists(GetScriptInfoFilePath(filePath));
         }
 
         // Find all potential resource paths
