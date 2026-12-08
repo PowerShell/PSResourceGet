@@ -20,6 +20,8 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
         /// </summary>
         public string Description { get; private set; } = String.Empty;
 
+        private string[] OriginalContent { get; set; }
+
         /// <summary>
         /// This contains all help content aside from Description
         /// </summary>
@@ -71,6 +73,7 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
             {
                 HelpContent = (List<string>) parsedHelpMetadata["HELPCONTENT"];
             }
+            OriginalContent = (string[])commentLines.Clone();
 
             return true;
         }
@@ -220,6 +223,14 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
         /// </summary>
         internal string[] EmitContent()
         {
+            if (OriginalContent != null)
+            {
+                var content = new List<string>(OriginalContent.Length + 2) { "<#" };
+                content.AddRange(OriginalContent);
+                content.Add("#>");
+                return content.ToArray();
+            }
+
             // Note: we add a newline to the end of each property entry in HelpInfo so that there's an empty line separating them.
             List<string> psHelpInfoLines = new List<string>();
 
@@ -269,6 +280,7 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
                 }
 
                 Description = description;
+                OriginalContent = null;
             }
 
             return true;
