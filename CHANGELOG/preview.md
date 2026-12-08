@@ -1,5 +1,19 @@
 # Preview Changelog
 
+## [2.0.0-preview1](https://github.com/PowerShell/PSResourceGet/compare/v1.3.1..v2.0.0-preview1) - 2026-12-07
+
+### Breaking Changes
+- Target .NET 10 and require PowerShell 7.6 or later; Windows PowerShell 5.1 is no longer supported (#1961)
+
+### New Features
+- Use ORAS.NET for `ContainerRegistry` repositories, including Microsoft Artifact Registry (MAR) (#1961)
+
+### Bug Fixes
+- Upload an empty JSON object as the config blob when publishing to container registries (#2079 Thanks @northtyphoon)
+- Show the PowerShell Gallery status message when the Gallery returns a server-side error (#2084)
+- Bump `System.Security.Cryptography.Pkcs` from `10.0.15` to `11.0.0` (#2094)
+- Bump `System.Security.Cryptography.ProtectedData` from `10.0.15` to `11.0.0` (#2095)
+
 ## [1.3.0-rc2](https://github.com/PowerShell/PSResourceGet/compare/v1.3.0-rc1..v1.3.0-rc2) - 2026-10-28
 
 ### New Features

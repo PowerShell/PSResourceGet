@@ -4,7 +4,7 @@
 @{
     RootModule             = './Microsoft.PowerShell.PSResourceGet.dll'
     NestedModules          = @('./Microsoft.PowerShell.PSResourceGet.psm1')
-    ModuleVersion          = '1.3.1'
+    ModuleVersion          = '2.0.0'
     CompatiblePSEditions   = @('Core')
     GUID                   = 'e4e0bda1-0703-44a5-b70d-8fe704cd0643'
     Author                 = 'Microsoft Corporation'
@@ -48,7 +48,7 @@
         'usres')
     PrivateData = @{
         PSData = @{
-            # Prerelease = ''
+            Prerelease   = 'preview1'
             Tags         = @('PackageManagement',
                 'PSEdition_Core',
                 'Linux',
@@ -57,51 +57,19 @@
             ProjectUri   = 'https://go.microsoft.com/fwlink/?LinkId=828955'
             LicenseUri   = 'https://go.microsoft.com/fwlink/?LinkId=829061'
             ReleaseNotes = @'
-## 1.3.1
+## [2.0.0-preview1](https://github.com/PowerShell/PSResourceGet/compare/v1.3.1..v2.0.0-preview1) - 2026-12-07
 
-## 1.3.0
-
-## 1.3.0-rc2
+### Breaking Changes
+- Target .NET 10 and require PowerShell 7.6 or later; Windows PowerShell 5.1 is no longer supported (#1961)
 
 ### New Features
-- Add `-AllowInsecureConnection` to `Publish-PSResource` to explicitly allow publishing to HTTP NuGet repositories (#2072)
-
-## 1.3.0-rc1
+- Use ORAS.NET for `ContainerRegistry` repositories, including Microsoft Artifact Registry (MAR) (#1961)
 
 ### Bug Fixes
-- Initialize the repository store before resolving `Set-PSResourceRepository` dynamic parameters so setting PSGallery trust works on a fresh installation (#2067)
-- Use concurrent queues for installation messages and avoid reinstalling dependencies that are already installed unless `-Reinstall` is specified (#2064)
-- Fix V3 `packageContent` URL selection by comparing parsed package versions (#2019)
-- Revert platform-aware installation filtering and remove the `-RuntimeIdentifier` and `-TargetFramework` parameters, restoring installation of all package runtime and library assets (#2070)
-
-## 1.3.0-preview2
-
-### New Features
-- Add concurrency for parent package installation (#2016)
-- Implement unimplemented concurrency methods for all server classes (#2012)
-- Add platform-aware installation, filtering out runtimes by `-RuntimeIdentifier` and libraries by `-TargetFramework` (#1963)
-- Add `PSContentPath` standard platform paths (#1912)
-- Add `WhatIf` functionality to `PSResourceList` operations (#2004 Thanks @Gijsreyn!)
-
-### Bug Fixes
-- Add input validation for Repository DSCResource for GetOperation (#2002 Thanks @Gijsreyn!)
-- Capture cmdlet warnings to prevent stdout contamination breaking DSC JSON parsing (#2000 Thanks @Gijsreyn!)
-- Bug fix for PSResourcelistGet DSCResource operation filters out resources on installed version (#1998 Thanks @Gijsreyn!)
-- Add custom exception messages for PSGallery (#2038)
-
-## 1.3.0-preview1
-
-### New Features
-- Add `MAR` as default registered repository (#1955)
-- Add concurrent (parallel) execution for `Install-PSResource` workflows (#1950)
-- Add DSC V3 resource for PSResourceGet (#1852)
-
-## Bug fix
-- Bump `Azure.Identity` from `1.17.1` to `1.17.2`(#1994)
-- Bump `Azure.Identity` from `1.14.2` to `1.17.1` and remove deprecated DefaultAzureCredentialOptions from constructor (#1987)
-- Make flaky CI tests more lenient (#1976)
-- Fixing the logic to determine if the current PowerShell session is Windows PowerShell or PowerShell Core (#1974 Thanks @Borgquite!)
-- Include local-copy prerelease string when deciding update applicability in `Update-PSResource` (#1954 Thanks @sean-r-williams!)
+- Upload an empty JSON object as the config blob when publishing to container registries (#2079 Thanks @northtyphoon)
+- Show the PowerShell Gallery status message when the Gallery returns a server-side error (#2084)
+- Bump `System.Security.Cryptography.Pkcs` from `10.0.15` to `11.0.0` (#2094)
+- Bump `System.Security.Cryptography.ProtectedData` from `10.0.15` to `11.0.0` (#2095)
 
 See change log (CHANGELOG) at https://github.com/PowerShell/PSResourceGet
 '@
