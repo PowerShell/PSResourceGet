@@ -59,6 +59,12 @@ class PSResource {
         $this._exist = $false
     }
 
+    PSResource([string]$name, [Scope]$scope) {
+        $this.name = $name
+        $this.scope = $scope
+        $this._exist = $false
+    }
+
     [bool] IsInDesiredState([PSResource] $other) {
         $retValue = $true
 
@@ -332,7 +338,7 @@ function GetPSResourceList {
         Write-Trace -message "Repository not found: $($inputObj.repositoryName)" -level info
         $emptyResources = @()
         $emptyResources += $inputResources | ForEach-Object {
-            [PSResource]::new($_.Name)
+            [PSResource]::new($_.Name, $_.Scope)
         }
 
         return [PSResourceList]::new($inputObj.repositoryName, $emptyResources, $false)
@@ -369,8 +375,12 @@ function GetPSResourceList {
 
     $resolvedResources = @()
 
-    foreach ($inputResource in $inputResources) {
-        $matchingResources = $allPSResources | Where-Object { $_.Name -eq $inputResource.Name }
+    for ($index = 0; $index -lt $inputResources.Count; $index++) {
+        $inputResource = $inputResources[$index]
+        $requestedScope = $inputObj.resources[$index].scope
+        $matchingResources = $allPSResources | Where-Object {
+            $_.Name -eq $inputResource.Name -and (!$requestedScope -or $_.Scope -eq $inputResource.Scope)
+        }
 
         if ($matchingResources) {
             $preferred = $null
@@ -379,7 +389,7 @@ function GetPSResourceList {
                     try { SatisfiesVersion -version $_.Version -versionRange $inputResource.Version } catch { $false }
                 } | Select-Object -First 1
             }
-            elseif (-not ($resolvedResources | Where-Object { $_.Name -eq $inputResource.Name })) {
+            else {
                 # No version constraint: any installed version means the resource exists.
                 # Only record the first match so that one input resource maps to one current resource.
                 Write-Trace -message "No version constraint for input: $($inputResource.Name). Treating installed version $($matchingResources[0].Version) as a match." -level debug
@@ -400,7 +410,7 @@ function GetPSResourceList {
         }
         else {
             Write-Trace -message "Resource '$($inputResource.Name)' is not installed. Reporting _exist = false." -level debug
-            $resolvedResources += [PSResource]::new($inputResource.Name)
+            $resolvedResources += [PSResource]::new($inputResource.Name, $inputResource.Scope)
         }
     }
 
@@ -490,7 +500,13 @@ function TestPSResourceList {
     $inputPSResourceList = [PSResourceList]::new($inputObj.repositoryName, $inputResources, $repositoryState.Trusted)
 
     $currentState = GetPSResourceList -inputObj $inputObj
-    $inDesiredState = $currentState.IsInDesiredState($inputPSResourceList)
+    $inDesiredState = $true
+    for ($index = 0; $index -lt $inputResources.Count; $index++) {
+        if ($currentState.resources[$index]._exist -ne $inputResources[$index]._exist) {
+            $inDesiredState = $false
+            break
+        }
+    }
 
     $currentState._inDesiredState = $inDesiredState
 
@@ -587,12 +603,12 @@ function WhatIfPSResourceList {
     $repositoryName = $inputObj.repositoryName
     $currentState = GetPSResourceList -inputObj $inputObj
     $projectedResources = @()
-    $inputObj.resources | ForEach-Object {
-        $resourceDesiredState = ConvertInputToPSResource -inputObj $_ -repositoryName $repositoryName
+    for ($index = 0; $index -lt $inputObj.resources.Count; $index++) {
+        $resourceDesiredState = ConvertInputToPSResource -inputObj $inputObj.resources[$index] -repositoryName $repositoryName
         $name = $resourceDesiredState.name
         $version = $resourceDesiredState.version
         $scope = if ($resourceDesiredState.scope) { $resourceDesiredState.scope } else { [Scope]'CurrentUser' }
-        $currentResource = $currentState.resources | Where-Object { $_.name -eq $name } | Select-Object -First 1
+        $currentResource = $currentState.resources[$index]
 
         if (-not $resourceDesiredState._exist -and $null -ne $currentResource -and $currentResource._exist) {
             $msg = "Would uninstall resource '$name'"
@@ -665,16 +681,15 @@ function SetPSResourceList {
 
     $currentState = GetPSResourceList -inputObj $inputObj
 
-    $inputObj.resources | ForEach-Object {
-        $resourceDesiredState = ConvertInputToPSResource -inputObj $_ -repositoryName $repositoryName
+    for ($index = 0; $index -lt $inputObj.resources.Count; $index++) {
+        $resourceDesiredState = ConvertInputToPSResource -inputObj $inputObj.resources[$index] -repositoryName $repositoryName
         $name = $resourceDesiredState.name
         $version = $resourceDesiredState.version
         $scope = if ($resourceDesiredState.scope) { $resourceDesiredState.scope } else { "CurrentUser" }
 
         # Resource should not exist - uninstall if it does
-        $currentState.resources | ForEach-Object {
+        @($currentState.resources[$index]) | ForEach-Object {
 
-            $isInDesiredState = $_.IsInDesiredState($resourceDesiredState)
 
             # Uninstall if resource should not exist but does
             if (-not $resourceDesiredState._exist -and $_._exist) {
@@ -682,10 +697,10 @@ function SetPSResourceList {
                 $resourcesToUninstall += $_
             }
             # Install if resource should exist but doesn't, or exists but not in desired state
-            elseif ($resourceDesiredState._exist -and (-not $_._exist -or -not $isInDesiredState)) {
+            elseif ($resourceDesiredState._exist -and -not $_._exist) {
                 Write-Trace -message "Resource $($resourceDesiredState.name) needs to be installed." -level debug
                 $versionStr = if ($version) { $resourceDesiredState.version } else { 'latest' }
-                $key = $name.ToLowerInvariant() + '-' + $versionStr.ToLowerInvariant()
+                $key = $name.ToLowerInvariant() + '-' + $versionStr.ToLowerInvariant() + '-' + $resourceDesiredState.scope
                 if (-not $resourcesToInstall.ContainsKey($key)) {
                     $resourcesToInstall[$key] = $resourceDesiredState
                 }
@@ -701,7 +716,7 @@ function SetPSResourceList {
         Write-Trace -message "Uninstalling resources: $($resourcesToUninstall | ForEach-Object { "$($_.Name) - $($_.Version)" })" -level debug
         $resourcesToUninstall | ForEach-Object {
             $cmdWarnings = $null
-            Uninstall-PSResource -Name $_.Name -Scope $scope -ErrorAction Stop -WarningVariable cmdWarnings
+            Uninstall-PSResource -Name $_.Name -Scope $_.Scope -ErrorAction Stop -WarningVariable cmdWarnings
             foreach ($w in $cmdWarnings) {
                 Write-Trace -message ([string]$w) -level warn
             }
@@ -733,7 +748,7 @@ function SetPSResourceList {
 
             try {
                 $cmdWarnings = $null
-                Install-PSResource -Name $_.Name -Version $_.Version -Scope $scope -Repository $repositoryName -ErrorAction Stop -TrustRepository:$inputObj.trustedRepository -Prerelease:$usePrerelease -Reinstall -WarningVariable cmdWarnings
+                Install-PSResource -Name $_.Name -Version $_.Version -Scope $_.Scope -Repository $repositoryName -ErrorAction Stop -TrustRepository:$inputObj.trustedRepository -Prerelease:$usePrerelease -Reinstall -WarningVariable cmdWarnings
                 foreach ($w in $cmdWarnings) {
                     Write-Trace -message ([string]$w) -level warn
                 }
@@ -890,7 +905,7 @@ function PopulatePSResourceListObjectByRepository {
                     $_.PreRelease ? $true : $false
                 )
             } else {
-                [PSResource]::new($_.Name)
+                [PSResource]::new($_.Name, $_.Scope)
             }
             $r._exist = $srcExist
             $r
