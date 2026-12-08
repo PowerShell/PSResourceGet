@@ -58,7 +58,7 @@
             "-ExecutionPolicy",
             "Bypass",
             "-Command",
-            "./psresourceget.ps1 -resourcetype 'repository' -operation export"
+            "./psresourceget.ps1 -resourcetype 'repository' -operation export -stdinput ($Input -join [Environment]::NewLine)"
         ],
         "input": "stdin"
     },
