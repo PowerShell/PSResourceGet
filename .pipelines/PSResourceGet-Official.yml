@@ -173,8 +173,13 @@ extends:
             $newlySignedDepsPath = Join-Path -Path $(signSrcPath) -ChildPath "Microsoft.PowerShell.PSResourceGet" -AdditionalChildPath "UnsignedDependencies"
             Get-ChildItem -Path $newlySignedDepsPath -Filter '*.dll' | Foreach-Object {
               $sig = Get-AuthenticodeSignature -FilePath $_.FullName
-              if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notlike '*Microsoft*' -or $sig.SignerCertificate.Issuer -notlike '*Microsoft Windows Production PCA*') {
-                Write-Error "File $($_.FileName) is not signed by Microsoft"
+              $subject = $sig.SignerCertificate.Subject
+              $issuer = $sig.SignerCertificate.Issuer
+              Write-Host "$($_.Name): Status='$($sig.Status)' Subject='$subject' Issuer='$issuer'"
+              # 3rd party signing uses the 'Microsoft 3rd Party Application Component' cert, issued by either CA
+              $validIssuer = $issuer -like '*Microsoft Windows Production PCA*' -or $issuer -like '*Microsoft Windows Third Party Component CA*'
+              if ($sig.Status -ne 'Valid' -or $subject -notlike '*Microsoft*' -or -not $validIssuer) {
+                Write-Error "File $($_.Name) is not signed by Microsoft. Status: '$($sig.Status)', Subject: '$subject', Issuer: '$issuer'"
               }
               else {
                 Copy-Item -Path $_.FullName -Dest $(depsPath) -Force -Verbose
