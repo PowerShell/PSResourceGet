@@ -177,8 +177,8 @@ extends:
               $subject = $sig.SignerCertificate.Subject
               $issuer = $sig.SignerCertificate.Issuer
               Write-Host "$($_.Name): Status='$($sig.Status)' Subject='$subject' Issuer='$issuer'"
-              # 3rd party signing uses the 'Microsoft 3rd Party Application Component' cert, issued by either CA
-              $validIssuer = $issuer -like '*Microsoft Windows Production PCA*' -or $issuer -like '*Microsoft Windows Third Party Component CA*'
+              # 3rd party signing cert has been issued by different Microsoft CAs over time
+              $validIssuer = $issuer -like '*Microsoft Code Signing PCA*' -or $issuer -like '*Microsoft Windows Production PCA*' -or $issuer -like '*Microsoft Windows Third Party Component CA*'
               if ($sig.Status -ne 'Valid' -or $subject -notlike '*Microsoft*' -or -not $validIssuer) {
                 Write-Error "File $($_.Name) is not signed by Microsoft. Status: '$($sig.Status)', Subject: '$subject', Issuer: '$issuer'"
               }
