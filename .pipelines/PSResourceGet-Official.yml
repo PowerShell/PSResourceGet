@@ -334,6 +334,11 @@ extends:
           inputs:
             azureDevOpsServiceConnection: 'PSGetPushToMsAzureFeed'
             feedUrl: 'https://msazure.pkgs.visualstudio.com/One/_packaging/pwsh-deployment-module-feed/nuget/v3/index.json'
+        - task: UseDotNet@2
+          inputs:
+            packageType: 'sdk'
+            useGlobalJson: true
+          displayName: 'Install .NET SDK'
         - pwsh: |
             $publishNupkg = Get-ChildItem -Path '$(Pipeline.Workspace)\drop_stagebuild_nupkg\PSResourceGet\signed\PublishedNupkg\Microsoft.PowerShell.PSResourceGet.*.nupkg' -Recurse -File | Select-Object -First 1
             if (-not $publishNupkg)
