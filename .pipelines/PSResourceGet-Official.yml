@@ -155,9 +155,17 @@ extends:
             Get-ChildItem -Path $(depsPath) -Filter '*.dll' | Foreach-Object {
               $sig = Get-AuthenticodeSignature -FilePath $_.FullName
               Write-Host "$($_.Name): Status='$($sig.Status)' Subject='$($sig.SignerCertificate.Subject)' Issuer='$($sig.SignerCertificate.Issuer)'"
-              # Files already validly signed by their publisher (e.g. Newtonsoft.Json by .NET Foundation) are not re-signed by the 3rd party profile
-              if ($sig.Status -ne 'Valid') {
-                Copy-Item -Path $_.FullName -Dest $unsignedDepsPath -Force -Verbose
+              if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notlike '*Microsoft*' -or $sig.SignerCertificate.Issuer -notlike '*Microsoft Code Signing PCA*') {
+                $dest = Join-Path -Path $unsignedDepsPath -ChildPath $_.Name
+                Copy-Item -Path $_.FullName -Dest $dest -Force -Verbose
+
+                # ESRP does not replace an existing non-Microsoft signature (e.g. Newtonsoft.Json by .NET Foundation), so strip it first
+                if ($sig.Status -ne 'NotSigned') {
+                  $signtool = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+                  if (-not $signtool) { throw "signtool.exe not found; cannot remove existing signature from $($_.Name)" }
+                  & $signtool.FullName remove /s $dest
+                  if ($LASTEXITCODE -ne 0) { throw "Failed to remove existing signature from $($_.Name)" }
+                }
               }
             }
           displayName: Find all 3rd party files that need to be signed
