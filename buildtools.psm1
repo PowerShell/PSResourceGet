@@ -178,14 +178,23 @@ function Invoke-ModuleTests {
     Write-Verbose -Verbose $config.ModuleName
     $moduleToTest = Join-Path -Path $config.BuildOutputPath -ChildPath "Microsoft.PowerShell.PSResourceGet"
 
-    if ($TestFilePath.Count -gt 1) {
-        $TestFilePathJoined = $TestFilePath -join ','
-    }
-    else {
-        $TestFilePathJoined = $TestFilePath
-    }
+    $testFilePathList = ($TestFilePath | ForEach-Object { "'$_'" }) -join ','
 
-    $command = "Import-Module -Name ${moduleToTest} -Force -Verbose; Set-Location -Path ${testPath}; Invoke-Pester -Script ${TestFilePathJoined} -OutputFile ${testResultFileName} -Tags '${tags}' -ExcludeTag '${excludeTag}'"
+    # Pester 6 has no -Script, -OutputFile or -Tags. The same run is described by a configuration
+    # object instead: Run.Path for the files, Filter.Tag and Filter.ExcludeTag for the tags, and
+    # TestResult for the NUnit file the step below publishes to Azure DevOps.
+    $pesterCommand = @(
+        '$config = New-PesterConfiguration'
+        "`$config.Run.Path = @(${testFilePathList})"
+        "`$config.Filter.Tag = '${tags}'"
+        "`$config.Filter.ExcludeTag = '${excludeTag}'"
+        '$config.TestResult.Enabled = $true'
+        "`$config.TestResult.OutputPath = '${testResultFileName}'"
+        "`$config.TestResult.OutputFormat = 'NUnitXml'"
+        'Invoke-Pester -Configuration $config'
+    ) -join '; '
+
+    $command = "Import-Module -Name ${moduleToTest} -Force -Verbose; Set-Location -Path ${testPath}; ${pesterCommand}"
     $pwshExePath = (Get-Process -Id $pid).Path
 
     Write-Verbose -Verbose -Message "Running Pester tests with command: $command using pwsh.exe path: $pwshExePath"

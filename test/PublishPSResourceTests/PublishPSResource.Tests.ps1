@@ -510,7 +510,7 @@ Describe "Test Publish-PSResource" -tags 'CI' {
         Expand-Archive -Path $expectedNupkgPath -DestinationPath $expectedExpandedPath
         $expectedNuspec = Join-path -Path $expectedExpandedPath -ChildPath "$script:PublishModuleName.nuspec"
         $expectedNuspecContents =  Get-Content -Path $expectedNuspec -Raw
-        $expectedNuspecContents.Contains($releaseNotes) | Should Be $true
+        $expectedNuspecContents.Contains($releaseNotes) | Should -BeTrue
     }
     It "Publish a module with -LicenseUrl" {
         $version = "1.0.0"
@@ -524,7 +524,7 @@ Describe "Test Publish-PSResource" -tags 'CI' {
         Expand-Archive -Path $expectedNupkgPath -DestinationPath $expectedExpandedPath
         $expectedNuspec = Join-path -Path $expectedExpandedPath -ChildPath "$script:PublishModuleName.nuspec"
         $expectedNuspecContents =  Get-Content -Path $expectedNuspec -Raw
-        $expectedNuspecContents.Contains($licenseUrl) | Should Be $true
+        $expectedNuspecContents.Contains($licenseUrl) | Should -BeTrue
     }
     It "Publish a module with -IconUrl" {
         $version = "1.0.0"
@@ -538,7 +538,7 @@ Describe "Test Publish-PSResource" -tags 'CI' {
         Expand-Archive -Path $expectedNupkgPath -DestinationPath $expectedExpandedPath
         $expectedNuspec = Join-path -Path $expectedExpandedPath -ChildPath "$script:PublishModuleName.nuspec"
         $expectedNuspecContents =  Get-Content -Path $expectedNuspec -Raw
-        $expectedNuspecContents.Contains($iconUrl) | Should Be $true
+        $expectedNuspecContents.Contains($iconUrl) | Should -BeTrue
     }
     It "Publish a module with -ProjectUrl" {
         $version = "1.0.0"
@@ -552,7 +552,7 @@ Describe "Test Publish-PSResource" -tags 'CI' {
         Expand-Archive -Path $expectedNupkgPath -DestinationPath $expectedExpandedPath
         $expectedNuspec = Join-path -Path $expectedExpandedPath -ChildPath "$script:PublishModuleName.nuspec"
         $expectedNuspecContents =  Get-Content -Path $expectedNuspec -Raw
-        $expectedNuspecContents.Contains($projectUrl) | Should Be $true
+        $expectedNuspecContents.Contains($projectUrl) | Should -BeTrue
     }
     It "Publish a module with -Tags" {
         $version = "1.0.0"
@@ -566,7 +566,7 @@ Describe "Test Publish-PSResource" -tags 'CI' {
         Expand-Archive -Path $expectedNupkgPath -DestinationPath $expectedExpandedPath
         $expectedNuspec = Join-path -Path $expectedExpandedPath -ChildPath "$script:PublishModuleName.nuspec"
         $expectedNuspecContents =  Get-Content -Path $expectedNuspec -Raw
-        $expectedNuspecContents.Contains($tags) | Should Be $true
+        $expectedNuspecContents.Contains($tags) | Should -BeTrue
     }
 #>
     It "Publish a module to PSGallery without -APIKey, should throw" {
