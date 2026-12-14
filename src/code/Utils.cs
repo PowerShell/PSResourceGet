@@ -308,16 +308,19 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
         /// </summary>
         public static bool IsPSGalleryServiceError(Uri requestUri, HttpStatusCode statusCode)
         {
+            return (int)statusCode >= 500 && (int)statusCode < 600 && IsPSGallery(requestUri);
+        }
+
+        internal static bool IsPSGallery(Uri requestUri)
+        {
             if (requestUri == null || !requestUri.IsAbsoluteUri)
             {
                 return false;
             }
 
             string host = requestUri.Host;
-            bool isPSGallery = host.Equals("powershellgallery.com", StringComparison.OrdinalIgnoreCase) ||
+            return host.Equals("powershellgallery.com", StringComparison.OrdinalIgnoreCase) ||
                 host.EndsWith(".powershellgallery.com", StringComparison.OrdinalIgnoreCase);
-
-            return isPSGallery && (int)statusCode >= 500 && (int)statusCode < 600;
         }
 
         public static string FormatCredentialRequestExceptions(Exception exception)

@@ -568,7 +568,8 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
                     }
                 }
 
-                var typeInfo = ParseHttpMetadataType(metadata["Tags"] as string[], out ArrayList commandNames, out ArrayList cmdletNames, out ArrayList dscResourceNames);
+                var tags = metadata["Tags"] as string[];
+                var typeInfo = ParseHttpMetadataType(tags, out ArrayList commandNames, out ArrayList cmdletNames, out ArrayList dscResourceNames);
                 var resourceHashtable = new Hashtable {
                     { nameof(PSResourceInfo.Includes.Command), new PSObject(commandNames) },
                     { nameof(PSResourceInfo.Includes.Cmdlet), new PSObject(cmdletNames) },
@@ -606,7 +607,7 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
                     releaseNotes: metadata["ReleaseNotes"] as String,
                     repository: repository.Name,
                     repositorySourceLocation: repository.Uri.ToString(),
-                    tags: metadata["Tags"] as string[],
+                    tags: Utils.IsPSGallery(repository.Uri) ? FilterGalleryTags(tags) : tags,
                     type: typeInfo,
                     updatedDate: null,
                     version: metadata["Version"] as Version);
@@ -1701,6 +1702,19 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
             }
 
             return pkgDeps;
+        }
+
+        private static string[] FilterGalleryTags(string[] tags)
+        {
+            return tags?.Where(tag =>
+                !tag.Equals("PSModule", StringComparison.OrdinalIgnoreCase) &&
+                !tag.Equals("PSScript", StringComparison.OrdinalIgnoreCase) &&
+                !tag.StartsWith("PSCmdlet_", StringComparison.OrdinalIgnoreCase) &&
+                !tag.StartsWith("PSCommand_", StringComparison.OrdinalIgnoreCase) &&
+                !tag.StartsWith("PSFunction_", StringComparison.OrdinalIgnoreCase) &&
+                !tag.StartsWith("PSDscResource_", StringComparison.OrdinalIgnoreCase) &&
+                !tag.StartsWith("PSIncludes_", StringComparison.OrdinalIgnoreCase) &&
+                !tag.StartsWith("PSEdition_", StringComparison.OrdinalIgnoreCase)).ToArray();
         }
 
         private static ResourceType ParseHttpMetadataType(

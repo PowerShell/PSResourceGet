@@ -45,3 +45,45 @@ Describe "Write PSGetModuleInfo xml file" -tags 'CI' {
         CheckForExpectedPSGetInfo $newGetInfo
     }
 }
+
+Describe 'Read repository tags from V2 responses' -Tags 'CI' {
+    BeforeAll {
+        $rawTags = 'Azure psscript Deploy PSFunction_Deploy PSCommand_Deploy PSCmdlet_Deploy PSDscResource_Example PSIncludes_Function PSEdition_Core VM'
+        $entry = [xml] @"
+<entry>
+    <properties>
+        <Id>Example</Id>
+        <Version>1.0.0</Version>
+        <IsPrerelease>false</IsPrerelease>
+        <Tags>$rawTags</Tags>
+    </properties>
+</entry>
+"@
+    }
+
+    It 'exposes user tags and retains the resource type and includes for PowerShell Gallery' {
+        $gallery = [Microsoft.PowerShell.PSResourceGet.UtilClasses.PSRepositoryInfo]::new(
+            'PSGallery', 'https://www.powershellgallery.com/api/v2', 50, $false, $null, 'None', 'V2', $true)
+        $resource = $null
+        $errorMessage = ''
+
+        [Microsoft.PowerShell.PSResourceGet.UtilClasses.PSResourceInfo]::TryConvertFromXml(
+            $entry.DocumentElement, [ref] $resource, $gallery, [ref] $errorMessage) | Should -BeTrue
+        ($resource.Tags -join ' ') | Should -BeExactly 'Azure Deploy VM'
+        $resource.Type | Should -Be 'Script'
+        $resource.Includes.Command | Should -Contain 'Deploy'
+        $resource.Includes.Cmdlet | Should -Contain 'Deploy'
+        $resource.Includes.DscResource | Should -Contain 'Example'
+    }
+
+    It 'retains all tags for other V2 repositories' {
+        $repository = [Microsoft.PowerShell.PSResourceGet.UtilClasses.PSRepositoryInfo]::new(
+            'Example', 'https://example.com/api/v2', 50, $false, $null, 'None', 'V2', $true)
+        $resource = $null
+        $errorMessage = ''
+
+        [Microsoft.PowerShell.PSResourceGet.UtilClasses.PSResourceInfo]::TryConvertFromXml(
+            $entry.DocumentElement, [ref] $resource, $repository, [ref] $errorMessage) | Should -BeTrue
+        ($resource.Tags -join ' ') | Should -BeExactly $rawTags
+    }
+}
