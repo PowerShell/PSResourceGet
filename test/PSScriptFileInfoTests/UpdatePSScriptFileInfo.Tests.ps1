@@ -134,6 +134,30 @@ Describe "Test Update-PSScriptFileInfo" -tags 'CI' {
         $results -like "*.DESCRIPTION$script:newline*$description*" | Should -BeTrue
     }
 
+    It "preserves the original help block when updating only the version" {
+        $helpBlock = @(
+            '<#',
+            '  .SYNOPSIS',
+            '    A short synopsis',
+            '  .DESCRIPTION',
+            '    A longer description.',
+            '',
+            '    Second paragraph',
+            '#>'
+        )
+        $scriptLines = Get-Content -Path $script:testScriptFilePath
+        $metadataEnd = [Array]::IndexOf($scriptLines, '#>')
+        $scriptLines = @($scriptLines[0..$metadataEnd]) + $helpBlock
+        [System.IO.File]::WriteAllLines($script:testScriptFilePath, $scriptLines)
+
+        Update-PSScriptFileInfo -Path $script:testScriptFilePath -Version '2.0.0'
+
+        $updatedLines = Get-Content -Path $script:testScriptFilePath
+        $metadataEnd = [Array]::IndexOf($updatedLines, '#>')
+        $actualHelpBlock = $updatedLines[($metadataEnd + 1)..($updatedLines.Length - 1)]
+        ($actualHelpBlock -join $script:newline) | Should -BeExactly ($helpBlock -join $script:newline)
+    }
+
     It "update script file Guid property" {
         $guid = [Guid]::NewGuid();
         Update-PSScriptFileInfo -Path $script:testScriptFilePath -Guid $guid
