@@ -359,6 +359,42 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
             return versionString;
         }
 
+        public static string GetFullVersionString(
+            string versionString,
+            string prerelease)
+        {
+            // versionString may be like 1.2.0.0 or 1.2.0 or 1.2
+            // prerelease    may be      null    or "alpha1"
+            // possible passed in examples:
+            // versionString: "1.2"                           <- container registry 2 digit version
+            // versionString: "1.2"     prerelease: "alpha1"  <- container registry 2 digit version
+            // versionString: "1.2.0"   prerelease: "alpha1"
+            // versionString: "1.2.0"   prerelease: ""        <- doubtful though
+            // versionString: "1.2.0.0" prerelease: "alpha1"
+            // versionString: "1.2.0.0" prerelease: ""
+
+            if (String.IsNullOrEmpty(prerelease))
+            {
+                return versionString;
+            }
+
+            int numVersionDigits = versionString.Split('.').Count();
+
+            if (numVersionDigits == 2 || numVersionDigits == 3)
+            {
+                // versionString: "1.2.0" prerelease: "alpha1" -> 1.2.0-alpha1
+                // versionString: "1.2"   prerelease: "alpha1" -> 1.2-alpha1
+                return versionString + "-" + prerelease;
+            }
+            else if (numVersionDigits == 4)
+            {
+                // versionString: "1.2.0.0" prerelease: "alpha1"
+                return versionString.Substring(0, versionString.LastIndexOf('.')) + "-" + prerelease;
+            }
+
+            return versionString;
+        }
+
         public static bool TryParseVersionOrVersionRange(
            string version,
            out VersionRange versionRange)

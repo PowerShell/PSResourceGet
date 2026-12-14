@@ -1993,38 +1993,4 @@ namespace Microsoft.PowerShell.PSResourceGet.UtilClasses
     }
 
     #endregion
-
-    #region Test Hooks
-
-    public static class TestHooks
-    {
-        public static PSObject ReadPSGetResourceInfo(string filePath)
-        {
-            if (PSResourceInfo.TryRead(filePath, out PSResourceInfo psGetInfo, out string errorMsg))
-            {
-                return PSObject.AsPSObject(psGetInfo);
-            }
-
-            throw new PSInvalidOperationException(errorMsg);
-        }
-
-        public static void WritePSGetResourceInfo(
-            string filePath,
-            PSObject psObjectGetInfo)
-        {
-            if (psObjectGetInfo.BaseObject is PSResourceInfo psGetInfo)
-            {
-                if (!psGetInfo.TryWrite(filePath, out string errorMsg))
-                {
-                    throw new PSInvalidOperationException(errorMsg);
-                }
-
-                return;
-            }
-
-            throw new PSArgumentException("psObjectGetInfo argument is not a PSGetResourceInfo type.");
-        }
-    }
-
-    #endregion
 }

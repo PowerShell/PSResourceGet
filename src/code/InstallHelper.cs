@@ -590,7 +590,7 @@ namespace Microsoft.PowerShell.PSResourceGet.Cmdlets
                                 {
                                     if (!NuGetVersion.TryParse(depPkg.AdditionalMetadata["NormalizedVersion"] as string, out depVersion))
                                     {
-                                        NuGetVersion.TryParse(depPkg.Version.ToString(), out depVersion);
+                                        NuGetVersion.TryParse(Utils.GetFullVersionString(depPkg.Version.ToString(), depPkg.Prerelease), out depVersion);
                                     }
                                 }
 
