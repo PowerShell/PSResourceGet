@@ -98,8 +98,29 @@ namespace Microsoft.PowerShell.PSResourceGet.Cmdlets
                 var resolvedPath = resolvedPaths[0];
                 WriteDebug($"Provided resolved path is '{resolvedPath}'");
 
-                var versionPaths = Utils.GetSubDirectories(resolvedPath);
-                if (versionPaths.Length == 0)
+                List<string> pathsFound = new List<string>();
+                if (System.IO.File.Exists(resolvedPath))
+                {
+                    if (Utils.IsInstalledScriptFile(resolvedPath))
+                    {
+                        pathsFound.Add(resolvedPath);
+                    }
+                }
+                else
+                {
+                    pathsFound.AddRange(Utils.GetSubDirectories(resolvedPath));
+
+                    foreach (string filePath in Utils.GetDirectoryFiles(resolvedPath))
+                    {
+                        if (Utils.IsInstalledScriptFile(filePath))
+                        {
+                            WriteDebug($"Found installed script at path: '{filePath}'");
+                            pathsFound.Add(filePath);
+                        }
+                    }
+                }
+
+                if (pathsFound.Count == 0)
                 {
                     WriteError(new ErrorRecord(
                         new PSInvalidOperationException($"Error cannot find expected subdirectories in provided path: {Path}"),
@@ -109,7 +130,7 @@ namespace Microsoft.PowerShell.PSResourceGet.Cmdlets
                 }
                 else
                 {
-                    _pathsToSearch.AddRange(versionPaths);
+                    _pathsToSearch.AddRange(pathsFound);
                 }
             }
             else

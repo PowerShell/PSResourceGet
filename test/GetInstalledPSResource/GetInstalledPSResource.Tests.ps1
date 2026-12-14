@@ -51,6 +51,113 @@ Describe 'Test Get-InstalledPSResource for Module' -tags 'CI' {
         $pkg.Type | Should -Contain "Script"
     }
 
+    It "Get script resource when given path to the script file" {
+        $installedScript = Get-InstalledPSResource -Name $testScriptName
+        $scriptFilePath = Join-Path -Path $installedScript.InstalledLocation -ChildPath "$testScriptName.ps1"
+
+        $pkg = Get-InstalledPSResource -Path $scriptFilePath -Name $testScriptName
+        $pkg.Name | Should -Be $testScriptName
+        $pkg.Type | Should -Contain "Script"
+    }
+
+    It "Get script resource when given path to the script directory" {
+        $installedScript = Get-InstalledPSResource -Name $testScriptName
+
+        $pkg = Get-InstalledPSResource -Path $installedScript.InstalledLocation -Name $testScriptName
+        $pkg.Name | Should -Be $testScriptName
+        $pkg.Type | Should -Contain "Script"
+    }
+
+    It "Filter script resource by version when given path to the script directory" {
+        $installedScript = Get-InstalledPSResource -Name $testScriptName
+        $installedVersion = $installedScript.Version.ToString()
+        if ($installedScript.Prerelease) {
+            $installedVersion = "$installedVersion-$($installedScript.Prerelease)"
+        }
+
+        $pkg = Get-InstalledPSResource -Path $installedScript.InstalledLocation -Name $testScriptName -Version $installedVersion
+        $pkg.Name | Should -Be $testScriptName
+        $pkg.Version | Should -Be $installedScript.Version
+
+        $pkg = Get-InstalledPSResource -Path $installedScript.InstalledLocation -Name $testScriptName -Version "999.0.0" -ErrorAction SilentlyContinue
+        $pkg | Should -BeNullOrEmpty
+    }
+
+    It "Get saved script resource when its metadata XML is next to the script file" {
+        $installedScript = Get-InstalledPSResource -Name $testScriptName
+        $savedScriptDirectory = Join-Path -Path $TestDrive -ChildPath "SavedScripts"
+        $null = New-Item -Path $savedScriptDirectory -ItemType Directory -Force
+
+        $scriptFilePath = Join-Path -Path $installedScript.InstalledLocation -ChildPath "$testScriptName.ps1"
+        $scriptInfoFilePath = Join-Path -Path (Join-Path -Path $installedScript.InstalledLocation -ChildPath "InstalledScriptInfos") -ChildPath "$($testScriptName)_InstalledScriptInfo.xml"
+        Copy-Item -Path $scriptFilePath -Destination (Join-Path -Path $savedScriptDirectory -ChildPath "$testScriptName.ps1")
+        Copy-Item -Path $scriptInfoFilePath -Destination (Join-Path -Path $savedScriptDirectory -ChildPath "$($testScriptName)_InstalledScriptInfo.xml")
+
+        $pkg = Get-InstalledPSResource -Path $savedScriptDirectory -Name $testScriptName
+        $pkg.Name | Should -Be $testScriptName
+        $pkg.Type | Should -Contain "Script"
+
+        $savedScriptFilePath = Join-Path -Path $savedScriptDirectory -ChildPath "$testScriptName.ps1"
+        $pkg = Get-InstalledPSResource -Path $savedScriptFilePath -Name $testScriptName
+        $pkg.Name | Should -Be $testScriptName
+        $pkg.Type | Should -Contain "Script"
+
+        $installedVersion = $installedScript.Version.ToString()
+        if ($installedScript.Prerelease) {
+            $installedVersion = "$installedVersion-$($installedScript.Prerelease)"
+        }
+
+        $pkg = Get-InstalledPSResource -Path $savedScriptDirectory -Name $testScriptName -Version $installedVersion
+        $pkg.Name | Should -Be $testScriptName
+        $pkg.Version | Should -Be $installedScript.Version
+
+        $pkg = Get-InstalledPSResource -Path $savedScriptDirectory -Name $testScriptName -Version "999.0.0" -ErrorAction SilentlyContinue
+        $pkg | Should -BeNullOrEmpty
+    }
+
+    It "Prefers InstalledScriptInfos metadata over sibling metadata when both exist" {
+        $installedScript = Get-InstalledPSResource -Name $testScriptName
+        $precedenceDirectory = Join-Path -Path $TestDrive -ChildPath "SavedScriptsWithBothMetadata"
+        $installedScriptInfosDirectory = Join-Path -Path $precedenceDirectory -ChildPath "InstalledScriptInfos"
+        $null = New-Item -Path $installedScriptInfosDirectory -ItemType Directory -Force
+
+        $scriptInfoFileName = "$($testScriptName)_InstalledScriptInfo.xml"
+        $scriptFilePath = Join-Path -Path $installedScript.InstalledLocation -ChildPath "$testScriptName.ps1"
+        $scriptInfoFilePath = Join-Path -Path (Join-Path -Path $installedScript.InstalledLocation -ChildPath "InstalledScriptInfos") -ChildPath $scriptInfoFileName
+
+        Copy-Item -Path $scriptFilePath -Destination (Join-Path -Path $precedenceDirectory -ChildPath "$testScriptName.ps1")
+        Copy-Item -Path $scriptInfoFilePath -Destination (Join-Path -Path $installedScriptInfosDirectory -ChildPath $scriptInfoFileName)
+
+        $siblingScriptInfoFilePath = Join-Path -Path $precedenceDirectory -ChildPath $scriptInfoFileName
+        [xml]$siblingScriptInfoXml = Get-Content -Path $scriptInfoFilePath -Raw
+        foreach ($node in $siblingScriptInfoXml.SelectNodes("//*[local-name()='S' and (@N='Version' or @N='NormalizedVersion')]")) {
+            $node.InnerText = "999.0.0"
+        }
+        $siblingScriptInfoXml.Save($siblingScriptInfoFilePath)
+
+        $installedVersion = $installedScript.Version.ToString()
+        if ($installedScript.Prerelease) {
+            $installedVersion = "$installedVersion-$($installedScript.Prerelease)"
+        }
+
+        $pkg = Get-InstalledPSResource -Path $precedenceDirectory -Name $testScriptName -Version $installedVersion
+        $pkg.Name | Should -Be $testScriptName
+        $pkg.Version | Should -Be $installedScript.Version
+
+        $pkg = Get-InstalledPSResource -Path $precedenceDirectory -Name $testScriptName -Version "999.0.0" -ErrorAction SilentlyContinue
+        $pkg | Should -BeNullOrEmpty
+    }
+
+    It "Get module resource when given path to the directory containing the module directory" {
+        $installedModule = Get-InstalledPSResource -Name $testModuleName -Version "1.0.0.0"
+        $containingDirectory = $installedModule.InstalledLocation
+
+        $pkg = Get-InstalledPSResource -Path $containingDirectory -Name $testModuleName -Version "1.0.0.0"
+        $pkg.Name | Should -Contain $testModuleName
+        $pkg.Version | Should -Be "1.0.0.0"
+        $pkg.Type | Should -Contain "Module"
+    }
+
     It "Get resource when given Name to <Reason> <Version>" -TestCases @(
         @{Name="*est_modul*";    ExpectedName=$testModuleName; Reason="validate name, with wildcard at beginning and end of name: *est_modul*"},
         @{Name="test_mod*";      ExpectedName=$testModuleName; Reason="validate name, with wildcard at end of name: test_mod*"},

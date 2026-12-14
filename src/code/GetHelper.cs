@@ -239,11 +239,7 @@ namespace Microsoft.PowerShell.PSResourceGet.Cmdlets
             string xmlFilePath;
             if (File.Exists(pkgPath))
             {
-                // Package path is a script file
-                xmlFilePath = System.IO.Path.Combine(
-                    (new DirectoryInfo(pkgPath).Parent).FullName,
-                    "InstalledScriptInfos",
-                    $"{pkgName}_InstalledScriptInfo.xml");
+                xmlFilePath = Utils.GetScriptInfoFilePath(pkgPath);
             }
             else
             {
