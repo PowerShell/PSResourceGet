@@ -89,3 +89,8 @@ Please see our [Code of Conduct](CODE_OF_CONDUCT.md) before participating in thi
 ## Security Policy
 
 For any security issues, please see our [Security Policy](SECURITY.md).
+
+## See also
+
+Publishing protected modules: obfuscate sources with [Gallery module](https://www.powershellgallery.com/packages/PowerShellProObfuscator) (`PowerShellProObfuscator`) prior to packaging.
+
