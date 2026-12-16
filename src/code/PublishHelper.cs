@@ -602,6 +602,7 @@ namespace Microsoft.PowerShell.PSResourceGet.Cmdlets
             _cmdletPassedIn.WriteDebug("In PublishHelper::PackNupkg()");
             // Pack the module or script into a nupkg given a nuspec.
             var builder = new PackageBuilder();
+            bool deterministic = _callerCmdlet == CallerCmdlet.CompressPSResource;
             try
             {
                 var runner = new PackCommandRunner(
@@ -613,6 +614,9 @@ namespace Microsoft.PowerShell.PSResourceGet.Cmdlets
                         Exclude = System.Array.Empty<string>(),
                         Symbols = false,
                         Logger = NullLogger.Instance,
+                        // NuGet otherwise uses the build time for generated ZIP entries.
+                        Deterministic = deterministic,
+                        DeterministicTimestamp = deterministic ? "2000-01-01T00:00:00Z" : null,
                         NoDefaultExcludes = true
                     },
                     MSBuildProjectFactory.ProjectCreator,

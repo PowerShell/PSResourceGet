@@ -148,6 +148,29 @@ Describe "Test Compress-PSResource" -tags 'CI' {
         Remove-Item $pkgsToDelete -Recurse -ErrorAction SilentlyContinue
     }
 
+    It "Produces identical packages when only source modification times change" {
+        $manifest = Join-Path $script:PublishModuleBase "$script:PublishModuleName.psd1"
+        New-ModuleManifest -Path $manifest -ModuleVersion '1.0.0' -Description 'Reproducible package'
+        $file = Join-Path $script:PublishModuleBase 'data.txt'
+        Set-Content -LiteralPath $file -Value 'first'
+        $package = "$script:PublishModuleName.1.0.0.nupkg"
+
+        [IO.File]::SetLastWriteTimeUtc($file, [datetime]::new(2019, 1, 1))
+        Compress-PSResource -Path $script:PublishModuleBase -DestinationPath $script:repositoryPath -ErrorAction Stop
+        $original = Get-FileHash -LiteralPath (Join-Path $script:repositoryPath $package)
+
+        [IO.File]::SetLastWriteTimeUtc($file, [datetime]::new(2024, 1, 1))
+        Compress-PSResource -Path $script:PublishModuleBase -DestinationPath $script:repositoryPath2 -ErrorAction Stop
+        $rebuilt = Get-FileHash -LiteralPath (Join-Path $script:repositoryPath2 $package)
+        $rebuilt.Hash | Should -Be $original.Hash
+
+        Set-Content -LiteralPath $file -Value 'second'
+        $changedDir = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'changedPackage')
+        Compress-PSResource -Path $script:PublishModuleBase -DestinationPath $changedDir.FullName -ErrorAction Stop
+        $changed = Get-FileHash -LiteralPath (Join-Path $changedDir.FullName $package)
+        $changed.Hash | Should -Not -Be $original.Hash
+    }
+
     It "Compress-PSResource compresses a module into a nupkg and saves it to the DestinationPath" {
         $version = "1.0.0"
         New-ModuleManifest -Path (Join-Path -Path $script:PublishModuleBase -ChildPath "$script:PublishModuleName.psd1") -ModuleVersion $version -Description "$script:PublishModuleName module"
