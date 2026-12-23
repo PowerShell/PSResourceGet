@@ -150,6 +150,39 @@ Describe 'Test Save-PSResource for local repositories' -tags 'CI' {
         (Get-ChildItem -Path $pkgDir.FullName) | Should -HaveCount 1
     }
 
+    # Regression test for https://github.com/PowerShell/PSResourceGet/issues/1819
+    It "Save module that contains empty files" {
+        $emptyFilesModule = "test_empty_files_mod"
+        $moduleBase = Join-Path $TestDrive $emptyFilesModule
+        $null = New-Item -Path (Join-Path $moduleBase "internal") -ItemType Directory -Force
+        New-ModuleManifest -Path (Join-Path $moduleBase "$emptyFilesModule.psd1") -ModuleVersion "1.0.0" -Description "Module with empty files"
+        $null = New-Item -Path (Join-Path $moduleBase "empty.txt") -ItemType File
+        $null = New-Item -Path (Join-Path $moduleBase "internal" "placeholder.txt") -ItemType File
+        Publish-PSResource -Path $moduleBase -Repository $localRepo
+
+        # The empty files must be in the .nupkg, otherwise this test would not be exercising extraction
+        $nupkgPath = Join-Path $TestDrive "testdir" "$emptyFilesModule.1.0.0.nupkg"
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($nupkgPath)
+        try {
+            $emptyEntries = ($archive.Entries | Where-Object Length -eq 0).FullName
+        }
+        finally {
+            $archive.Dispose()
+        }
+        $emptyEntries | Should -Contain "empty.txt"
+        $emptyEntries | Should -Contain "internal/placeholder.txt"
+
+        Save-PSResource -Name $emptyFilesModule -Repository $localRepo -Path $SaveDir -TrustRepository
+
+        $versionDir = Join-Path $SaveDir $emptyFilesModule "1.0.0"
+        Join-Path $versionDir "$emptyFilesModule.psd1" | Should -Exist
+        foreach ($emptyFile in "empty.txt", "internal/placeholder.txt") {
+            $savedFile = Join-Path $versionDir $emptyFile
+            $savedFile | Should -Exist
+            (Get-Item $savedFile).Length | Should -Be 0
+        }
+    }
+
     It "Save module as a nupkg" {
         Save-PSResource -Name $moduleName -Version "1.0.0" -Repository $localRepo -Path $SaveDir -AsNupkg -TrustRepository
         $pkgDir = Get-ChildItem -Path $SaveDir | Where-Object Name -eq "$moduleName.1.0.0.nupkg"
